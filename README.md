@@ -41,3 +41,7 @@ Controls work with a keyboard and have labels for screen readers. The interface 
 ## Author
 
 [omkarshirole](https://github.com/omkarshirole)
+
+## License
+
+[MIT](LICENSE)
