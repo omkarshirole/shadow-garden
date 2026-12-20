@@ -6,7 +6,7 @@ Type words and watch flowers grow through the letters. One HTML file, no build s
 
 ## Run it
 
-Download or clone the repo and open `index.html` in a browser.
+**[Open the live app](https://omkarshirole.github.io/shadow-garden/)**, or clone the repo and open `index.html` in a browser.
 
 ```sh
 git clone https://github.com/omkarshirole/shadow-garden.git
