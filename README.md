@@ -20,6 +20,7 @@ git clone https://github.com/omkarshirole/shadow-garden.git
 | Space | Cuts the stem of the letter before it |
 | Backspace | Withers the last letter |
 | Enter or Clear | Clears the garden. Undo stays available for 8 seconds |
+| Drag the A slider up or down | Makes the words bigger or smaller. Double-click it to reset |
 | Pick a swatch | Changes the palette, and every button recolors to stay readable |
 | Save PNG or Save SVG | Downloads a still |
 
