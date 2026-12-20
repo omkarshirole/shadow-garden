@@ -340,51 +340,61 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 44px;
-    margin-top: -120px;
-    height: 240px;
-    padding: 8px 0;
-    border-radius: 22px;
+    gap: 4px;
+    width: 30px;
+    height: 148px;
+    margin-top: -74px;
+    padding: 8px 0 6px;
+    border-radius: 15px;
     cursor: default;
-    font: 700 14px/20px 'Playfair Display', Georgia, serif;
     animation: tg-pop .4s var(--ease) backwards;
   }
-  [data-tg="size"] span:first-child { font-size: 22px; line-height: 26px; }
   [data-tg="size"] input {
     -webkit-appearance: none;
     appearance: none;
     flex: 1 1 0;
-    width: 42px;
+    width: 44px; /* wider than the pill, so it stays easy to grab */
     min-height: 0;
-    margin: 0;
+    margin: 0 -8px;
     background: none;
     writing-mode: vertical-lr;
     direction: rtl;
     touch-action: none;
     cursor: ns-resize;
   }
-  [data-tg="size"] input:focus-visible { border-radius: 14px; outline-offset: -2px; }
+  [data-tg="size"] input:focus-visible { border-radius: 12px; outline-offset: -8px; }
   [data-tg="size"] input:disabled { opacity: .4; cursor: not-allowed; }
   [data-tg="size"] input::-webkit-slider-runnable-track {
-    width: 42px;
+    width: 44px;
     height: 100%;
-    background: linear-gradient(var(--border-strong), var(--border-strong)) center / 4px 100% no-repeat;
+    background: linear-gradient(var(--border-strong), var(--border-strong)) center / 2px 100% no-repeat;
   }
   [data-tg="size"] input::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 42px;
-    height: 24px;
+    width: 44px;
+    height: 12px;
     border: 0;
-    background: radial-gradient(circle closest-side, var(--ink) 92%, transparent);
+    background: radial-gradient(circle closest-side, var(--ink) 88%, transparent);
     transition: transform .25s var(--ease);
   }
-  [data-tg="size"] input::-moz-range-track { width: 4px; height: 100%; border-radius: 2px; background: var(--border-strong); }
-  [data-tg="size"] input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--ink); transition: transform .25s var(--ease); }
-  [data-tg="size"] input:active::-webkit-slider-thumb { transform: scale(1.2); }
-  [data-tg="size"] input:active::-moz-range-thumb { transform: scale(1.2); }
-  @media (max-width: 720px), (max-height: 560px) {
-    [data-tg="size"] { right: calc(6px + env(safe-area-inset-right)); height: 168px; margin-top: -84px; }
+  [data-tg="size"] input::-moz-range-track { width: 2px; height: 100%; background: var(--border-strong); }
+  [data-tg="size"] input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--ink); transition: transform .25s var(--ease); }
+  [data-tg="size"] input:active::-webkit-slider-thumb { transform: scale(1.25); }
+  [data-tg="size"] input:active::-moz-range-thumb { transform: scale(1.25); }
+
+  /* Digit wheels, after Arc's animated counter (uiarc.dev). Edges feather so a turning digit fades out. */
+  .tg-roll { display: flex; flex: none; font-size: 11px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tg-roll span {
+    position: relative;
+    width: 1ch;
+    height: 1.4em;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(transparent, #000 .25em, #000 calc(100% - .25em), transparent);
+    mask-image: linear-gradient(transparent, #000 .25em, #000 calc(100% - .25em), transparent);
+    transition: width .25s var(--ease), opacity .25s var(--ease);
   }
+  .tg-roll span.off { width: 0; opacity: 0; }
+  .tg-roll i { position: absolute; inset: .2em 0; font-style: normal; text-align: center; }
 
   [data-tg="coarse"] { display: none; }
   @media (pointer: coarse) {
@@ -605,7 +615,7 @@
     align-items: center;
     justify-content: center;
     position: relative;
-    padding: 84px 76px 32px 32px;
+    padding: 84px 62px 32px 32px;
     min-width: 0;
   }
   [data-tg="pcanvas"] {
@@ -660,7 +670,7 @@
     [data-tg="stage"] {
       order: -1;
       flex: none;
-      padding: calc(84px + env(safe-area-inset-top)) 56px 20px 16px;
+      padding: calc(84px + env(safe-area-inset-top)) 50px 20px 16px;
     }
     [data-tg="pcanvas"] { max-height: 52vh; }
     [data-tg="panel"] {
@@ -717,9 +727,8 @@
   </div>
 
   <div data-tg="size" class="tg-glass tg-float" title="Text size. Double-click to reset.">
-    <span aria-hidden="true">A</span>
-    <input type="range" min="0" max="100" value="50" aria-label="Text size" aria-orientation="vertical">
-    <span aria-hidden="true">A</span>
+    <div class="tg-roll" aria-hidden="true"></div>
+    <input type="range" min="0" max="100" value="15" aria-label="Text size" aria-orientation="vertical">
   </div>
 
   <div data-tg="bar">
@@ -1001,7 +1010,7 @@
         { id: '9:16', label: '9:16', sub: '1080 × 1920', w: 1080, h: 1920 },
         { id: '16:9', label: '16:9', sub: '1920 × 1080', w: 1920, h: 1080 }
       ];
-      this.state = { mode: 'type', preset: 'breathe', ratio: '1:1', palette: 0, custom: null, text: 'in bloom', seed: 7, size: 50, status: '', busy: false };
+      this.state = { mode: 'type', preset: 'breathe', ratio: '1:1', palette: 0, custom: null, text: 'in bloom', seed: 7, size: 15, status: '', busy: false };
 
       this.el = {
         app: document.querySelector('[data-tg="app"]'),
@@ -1231,7 +1240,7 @@
       const size = this.el.size.querySelector('input');
       size.addEventListener('input', () => this.setSize(+size.value));
       size.addEventListener('pointerup', () => this.refocus());
-      this.el.size.addEventListener('dblclick', () => { if (!this.state.busy) { size.value = 50; this.setSize(50); } });
+      this.el.size.addEventListener('dblclick', () => { if (!this.state.busy) { size.value = 15; this.setSize(15); } });
 
       this.el.btnClear.addEventListener('click', () => { this.undo ? this.undoClear() : this.clearAll(); this.refocus(); });
       document.querySelector('[data-act="png"]').addEventListener('click', e => { this.savePNG(); this.flashSaved(e.currentTarget); this.refocus(); });
@@ -1264,6 +1273,48 @@
       this.syncUI();
     }
 
+    // Digit wheels: each turns the way the number moved, on a critically damped spring,
+    // so a new value mid-roll carries on from the current position and speed.
+    roll(n) {
+      const box = this.el.size.querySelector('.tg-roll');
+      if (!this.wheels) {
+        this.wheels = [100, 10, 1].map(place => {
+          const el = document.createElement('span');
+          el.innerHTML = '0123456789'.replace(/./g, '<i>$&</i>');
+          box.append(el);
+          return { el, place, digit: 0, to: 0, x: 0, v: 0 };
+        });
+        this.rolled = 0;
+      }
+      const up = n >= this.rolled, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.rolled = n;
+      for (const w of this.wheels) {
+        const d = Math.floor(n / w.place) % 10;
+        w.to += up ? (d - w.digit + 10) % 10 : -((w.digit - d + 10) % 10);
+        w.digit = d;
+        w.el.classList.toggle('off', w.place > 1 && n < w.place);
+        if (calm) { w.x = w.to; w.v = 0; }
+      }
+      if (this.rollRaf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min(32, Math.max(0, now - last)) / 1000, k = 20; last = now;
+        let busy = false;
+        for (const w of this.wheels) {
+          const off = w.x - w.to, c = w.v + k * off, e = Math.exp(-k * dt);
+          w.x = w.to + (off + c * dt) * e;
+          w.v = (w.v - k * c * dt) * e;
+          if (Math.abs(w.x - w.to) < .002 && Math.abs(w.v) < .02) { w.x = w.to; w.v = 0; } else busy = true;
+          [...w.el.children].forEach((g, i) => {
+            const o = (((i - w.x) % 10) + 15) % 10 - 5, a = Math.abs(o);
+            g.style.transform = `translateY(${o}em)`;
+            g.style.opacity = Math.max(0, 1 - a);
+          });
+        }
+        this.rollRaf = busy ? requestAnimationFrame(step) : 0;
+      };
+      this.rollRaf = requestAnimationFrame(step);
+    }
     setSize(size) {
       this.setState({ size });
       this.layout();
@@ -1358,7 +1409,8 @@
       if (this.el.size.parentNode !== home) home.append(this.el.size);
       const size = this.el.size.querySelector('input');
       size.disabled = s.busy;
-      size.setAttribute('aria-valuetext', s.size === 50 ? 'Automatic' : `${s.size}%`);
+      size.setAttribute('aria-valuetext', s.size === 50 ? '50, automatic' : String(s.size));
+      this.roll(s.size);
 
       this.el.modes.querySelectorAll('button').forEach(b => {
         b.setAttribute('aria-pressed', String(b.dataset.mode === s.mode));
@@ -1672,7 +1724,7 @@
       }
       if (size < 0) { S *= 1 + 0.75 * size; lines = wrap(S); }
       else if (size > 0) {
-        maxW = Math.max(W * 0.92, W - 150); // 150 keeps clear of the size control
+        maxW = Math.max(W * 0.92, W - 120); // 120 keeps clear of the size control
         let lo = S, hi = Math.max(S, H * 0.8);
         for (let k = 0; k < 22; k++) {
           const mid = (lo + hi) / 2, ls = wrap(mid);
