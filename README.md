@@ -37,11 +37,3 @@ MP4 export needs a browser with WebCodecs video encoding, such as a recent Chrom
 ## Accessibility
 
 Controls work with a keyboard and have labels for screen readers. The interface follows your system settings for reduced motion, reduced transparency and higher contrast.
-
-## Author
-
-[omkarshirole](https://github.com/omkarshirole)
-
-## License
-
-[MIT](LICENSE)
