@@ -1,0 +1,43 @@
+# Type Garden
+
+Type words and watch flowers grow through the letters. One HTML file, no build step, no dependencies.
+
+![Type Garden demo: typing grows flowers, palettes recolor the page, and Poster mode animates the words](docs/demo.gif)
+
+## Run it
+
+Download or clone the repo and open `index.html` in a browser.
+
+```sh
+git clone https://github.com/omkarshirole/shadow-garden.git
+```
+
+## Type mode
+
+| Do this | What happens |
+| --- | --- |
+| Type | Letters appear and flowers grow from them |
+| Space | Cuts the stem of the letter before it |
+| Backspace | Withers the last letter |
+| Enter or Clear | Clears the garden. Undo stays available for 8 seconds |
+| Pick a swatch | Changes the palette, and every button recolors to stay readable |
+| Save PNG or Save SVG | Downloads a still |
+
+## Poster mode
+
+Turn your words into a looping animation.
+
+- Four aspect ratios: 1:1, 4:5, 9:16 and 16:9
+- Motion presets such as Breathe, Grow & wither, Typed, Gust and Pulse
+- 18 palettes, or your own five colors
+- Export as MP4, WebM or a zip of PNG frames at 30 fps
+
+MP4 export needs a browser with WebCodecs video encoding, such as a recent Chrome or Edge. Other browsers can use WebM or PNG frames.
+
+## Accessibility
+
+Controls work with a keyboard and have labels for screen readers. The interface follows your system settings for reduced motion, reduced transparency and higher contrast.
+
+## Author
+
+[omkarshirole](https://github.com/omkarshirole)
