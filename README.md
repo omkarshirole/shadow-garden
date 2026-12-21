@@ -1,8 +1,8 @@
-# Type Garden
+# Shadow Garden
 
 Type words and watch flowers grow through the letters. One HTML file, no build step, no dependencies.
 
-![Type Garden demo: typing grows flowers, a slider resizes the words, palettes recolor the page, and Poster mode animates the words](docs/demo.gif)
+![Shadow Garden demo: typing grows flowers, a slider resizes the words, palettes recolor the page, and Poster mode animates the words](docs/demo.gif)
 
 ## Run it
 
