@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Type Garden</title>
+<title>Shadow Garden</title>
+<link rel="icon" href="icon.png" sizes="180x180">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M15 21C8 19 3 23 1.5 30.5 9 31 15 28 16 21Z' fill='%233355FF'/%3E%3Cpath d='M17 21c7-2 12 2 13.5 9.5C23 31 17 28 16 21Z' fill='%233355FF'/%3E%3Cg fill='%23FF1500'%3E%3Ccircle cx='16' cy='7.5' r='6.5'/%3E%3Ccircle cx='23' cy='12' r='6.5'/%3E%3Ccircle cx='20.5' cy='19.5' r='6.5'/%3E%3Ccircle cx='11.5' cy='19.5' r='6.5'/%3E%3Ccircle cx='9' cy='12' r='6.5'/%3E%3Ccircle cx='16' cy='14' r='8'/%3E%3C/g%3E%3Cpath d='M16 13.5c1.6-1.3 3.4.4 2.7 2.2-1 2.5-5.2 2.3-6-.6-1-3.6 2.6-6.4 6-5.4 4.4 1.3 5.4 6.9 2.3 9.9' fill='none' stroke='%23FFD3CC' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
@@ -2354,9 +2357,17 @@
     posterSwarm(B, tt, P, C) {
       const ps = this.perch.slice().sort((a, b) => a.x - b.x);
       if (!ps.length) return;
-      const u = tt / P.T, eo = v => this.eo(Math.max(0, Math.min(1, v)));
-      const leg = (a, b, v, lift) => { const e = eo(v); return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - Math.sin(e * Math.PI) * lift]; };
-      const pick = f => ps[Math.min(ps.length - 1, Math.max(0, Math.floor(ps.length * f)))];
+      const u = tt / P.T;
+      // arriving slows into the landing; a resting butterfly lifts off from still instead of darting away
+      const land = v => this.eo(v), hop = v => v * v * (3 - 2 * v), leave = v => v * v;
+      const leg = (a, b, e, lift) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - Math.sin(e * Math.PI) * lift];
+      // flowers sway past each other, so choose by position once and then follow the same flower
+      const kept = P.flock || (P.flock = {});
+      const pick = f => {
+        const q = ps.find(p => p.id === kept[f]) || ps[Math.min(ps.length - 1, Math.floor(ps.length * f))];
+        kept[f] = q.id;
+        return q;
+      };
       const tracks = [
         { s: [-80, P.H * 0.22], p1: pick(0.18), p2: pick(0.68), e: [P.W + 80, P.H * 0.18], sz: 0.088, off: 0, lift: 150, ph: 0 },
         { s: [P.W + 80, P.H * 0.36], p1: pick(0.82), p2: pick(0.38), e: [-80, P.H * 0.28], sz: 0.074, off: 0.08, lift: 130, ph: 2.1 },
@@ -2367,17 +2378,18 @@
         const w = (u - tr.off + 1) % 1;
         const s1 = [tr.p1.x, tr.p1.y - tr.p1.R * 0.55];
         const s2 = [tr.p2.x, tr.p2.y - tr.p2.R * 0.55];
-        let p, flying = true, vx = 0;
-        if (w < 0.24) { p = leg(tr.s, s1, w / 0.24, tr.lift); vx = s1[0] >= tr.s[0] ? 1 : -1; }
-        else if (w < 0.42) { p = s1; flying = false; }
-        else if (w < 0.6) { p = leg(s1, s2, (w - 0.42) / 0.18, tr.lift * 0.85); vx = s2[0] >= s1[0] ? 1 : -1; }
-        else if (w < 0.78) { p = s2; flying = false; }
-        else { p = leg(s2, tr.e, (w - 0.78) / 0.22, tr.lift * 0.7); vx = tr.e[0] >= s2[0] ? 1 : -1; }
+        let p, flying = true, vx = 0, air = 1; // air: 0 on the flower, 1 in full flight
+        if (w < 0.26) { const v = w / 0.26; p = leg(tr.s, s1, land(v), tr.lift); vx = s1[0] >= tr.s[0] ? 1 : -1; air = hop(Math.min(1, (1 - v) * 4)); }
+        else if (w < 0.37) { p = s1; flying = false; }
+        else if (w < 0.6) { const v = (w - 0.37) / 0.23; p = leg(s1, s2, hop(v), tr.lift * 0.85); vx = s2[0] >= s1[0] ? 1 : -1; air = hop(Math.min(1, v * 4, (1 - v) * 4)); }
+        else if (w < 0.69) { p = s2; flying = false; }
+        else { const v = (w - 0.69) / 0.31; p = leg(s2, tr.e, leave(v), tr.lift * 0.7); vx = tr.e[0] >= s2[0] ? 1 : -1; air = hop(Math.min(1, v * 4)); }
         let o, ang;
         if (flying) {
-          o = Math.abs(Math.cos(tSec * 16 + tr.ph));
-          p = [p[0] + Math.sin(tSec * 6.5 + tr.ph) * 6, p[1] + Math.sin(tSec * 12 + tr.ph) * 4];
-          ang = vx * 0.28;
+          const rest = 0.28 + 0.12 * Math.sin(tSec * 3 + tr.ph);
+          o = rest + (Math.abs(Math.cos(tSec * 16 + tr.ph)) - rest) * air;
+          p = [p[0] + Math.sin(tSec * 6.5 + tr.ph) * 6 * air, p[1] + Math.sin(tSec * 12 + tr.ph) * 4 * air];
+          ang = vx * 0.28 * air;
         } else {
           const burst = Math.sin(tSec * 1.6 + tr.ph) > 0.75;
           o = burst ? 0.25 + 0.75 * Math.abs(Math.cos(tSec * 9 + tr.ph)) : 0.28 + 0.12 * Math.sin(tSec * 3 + tr.ph);
