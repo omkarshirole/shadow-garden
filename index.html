@@ -2604,13 +2604,30 @@
       return null;
     }
 
+    // draws every frame of the loop and hands it to the encoder, waiting whenever the encoder falls behind
+    async encodeLoop(encoder, label, failed) {
+      const P = this.P, fps = 30, N = Math.round(P.T / 1000 * fps), us = Math.round(1_000_000 / fps);
+      const c = document.createElement('canvas'); c.width = P.W; c.height = P.H;
+      const g = c.getContext('2d'), pause = ms => new Promise(r => setTimeout(r, ms));
+      this.setState({ busy: true, status: `Encoding ${label}…` });
+      for (let i = 0; i < N; i++) {
+        this.posterDraw(g, i * 1000 / fps);
+        while (encoder.encodeQueueSize > 8 && !failed()) await pause(4);
+        if (failed()) throw failed();
+        const frame = new VideoFrame(c, { timestamp: i * us, duration: us });
+        encoder.encode(frame, { keyFrame: i % fps === 0 });
+        frame.close();
+        if (i % 10 === 0) { this.setState({ status: `Encoding ${label} ${Math.round(i / N * 100)}%` }); await pause(0); }
+      }
+      await encoder.flush();
+      encoder.close();
+    }
+
     async exportMP4WebCodecs() {
       const P = this.P, fps = 30, W = P.W, H = P.H, N = Math.round(P.T / 1000 * fps);
       const cfg = await this.pickH264Config(W, H, fps);
       if (!cfg) return false;
 
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const g = c.getContext('2d');
       const samples = [];
       let avcC = null;
       let encErr = null;
@@ -2637,26 +2654,7 @@
       });
 
       encoder.configure(cfg);
-      this.setState({ busy: true, status: 'Encoding MP4…' });
-
-      const frameUs = Math.round(1_000_000 / fps);
-      for (let i = 0; i < N; i++) {
-        if (encErr) throw encErr;
-        this.posterDraw(g, i * 1000 / fps);
-        const frame = new VideoFrame(c, { timestamp: i * frameUs, duration: frameUs });
-        encoder.encode(frame, { keyFrame: i === 0 || i % fps === 0 });
-        frame.close();
-        if (encoder.encodeQueueSize > 8) {
-          await new Promise(r => setTimeout(r, 4));
-        }
-        if (i % 10 === 0) {
-          this.setState({ status: `Encoding MP4 ${Math.round(i / N * 100)}%` });
-          await new Promise(r => setTimeout(r, 0));
-        }
-      }
-
-      await encoder.flush();
-      encoder.close();
+      await this.encodeLoop(encoder, 'MP4', () => encErr);
       if (encErr) throw encErr;
       if (!avcC || !samples.length) throw new Error('Encoder produced no AVC metadata');
 
@@ -2664,6 +2662,56 @@
       this.dl(blob, `${this.fname()}.mp4`);
       this.setState({ busy: false, status: `Saved MP4 · ${N} frames` });
       return true;
+    }
+
+    async exportWebMWebCodecs() {
+      const { W, H, T } = this.P, fps = 30, N = Math.round(T / 1000 * fps);
+      let cfg = null, id;
+      for (const [codec, name] of [['vp09.00.40.08', 'V_VP9'], ['vp8', 'V_VP8']]) {
+        const q = { codec, width: W, height: H, bitrate: 14e6, framerate: fps };
+        if ((await VideoEncoder.isConfigSupported(q).catch(() => ({}))).supported) { cfg = q; id = name; break; }
+      }
+      if (!cfg) return false;
+      const frames = []; let err = null;
+      const encoder = new VideoEncoder({
+        output: k => { const data = new Uint8Array(k.byteLength); k.copyTo(data); frames.push({ data, key: k.type === 'key' }); },
+        error: e => { err = e; }
+      });
+      encoder.configure(cfg);
+      await this.encodeLoop(encoder, 'WebM', () => err);
+      if (err) throw err;
+      if (frames.length !== N) throw new Error(`Encoder returned ${frames.length} of ${N} frames`);
+      this.dl(this.webm(frames, W, H, fps, id), `${this.fname()}.webm`);
+      this.setState({ busy: false, status: `Saved WebM · ${N} frames` });
+      return true;
+    }
+    // minimal WebM file: header, track, seek index, then one cluster per key frame
+    webm(frames, W, H, fps, codec) {
+      const txt = s => new TextEncoder().encode(s);
+      const num = (n, len = 4) => Uint8Array.from({ length: len }, (_, i) => Math.floor(n / 256 ** (len - 1 - i)) % 256);
+      const f64 = n => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, n); return b; };
+      const join = parts => { const o = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o; };
+      const el = (hex, ...body) => {
+        const b = join(body), size = num(b.length, 8); size[0] = 1; // 8-byte length
+        return join([Uint8Array.from(hex.match(/../g), h => parseInt(h, 16)), size, b]);
+      };
+      const ms = i => Math.round(i * 1000 / fps), groups = [];
+      frames.forEach((k, i) => {
+        if (k.key) groups.push({ t: ms(i), blocks: [] });
+        const c = groups[groups.length - 1];
+        c.blocks.push(el('a3', Uint8Array.of(0x81), num(ms(i) - c.t, 2), Uint8Array.of(k.key ? 0x80 : 0), k.data));
+      });
+      const clusters = groups.map(c => el('1f43b675', el('e7', num(c.t)), ...c.blocks));
+      const info = el('1549a966', el('2ad7b1', num(1e6)), el('4489', f64(frames.length * 1000 / fps)), el('4d80', txt('Shadow Garden')), el('5741', txt('Shadow Garden')));
+      const tracks = el('1654ae6b', el('ae', el('d7', num(1)), el('73c5', num(1)), el('83', num(1)), el('86', txt(codec)), el('23e383', num(1e9 / fps)), el('e0', el('b0', num(W)), el('ba', num(H)))));
+      const cues = start => { let at = start; return el('1c53bb6b', ...groups.map((c, i) => { const p = el('bb', el('b3', num(c.t)), el('b7', el('f7', num(1)), el('f1', num(at)))); at += clusters[i].length; return p; })); };
+      const seek = (hex, at) => el('4dbb', el('53ab', Uint8Array.from(hex.match(/../g), h => parseInt(h, 16))), el('53ac', num(at)));
+      const head = (a, b, c) => el('114d9b74', seek('1549a966', a), seek('1654ae6b', b), seek('1c53bb6b', c));
+      const h = head(0, 0, 0).length, a = h + info.length, b = a + tracks.length; // every number has a fixed width, so sizes don't move
+      return new Blob([
+        el('1a45dfa3', el('4286', num(1)), el('42f7', num(1)), el('42f2', num(4)), el('42f3', num(8)), el('4282', txt('webm')), el('4287', num(4)), el('4285', num(2))),
+        el('18538067', head(h, a, b), info, tracks, cues(b + cues(0).length), ...clusters)
+      ], { type: 'video/webm' });
     }
 
     async exportWithMediaRecorder(mime, ext) {
@@ -2714,6 +2762,10 @@
     async exportWebM() {
       if (!this.webmMime || this.state.busy || !this.P) return;
       try {
+        if (this.hasWebCodecs) {
+          try { if (await this.exportWebMWebCodecs()) return; }
+          catch (err) { console.warn('WebCodecs WebM export failed, trying MediaRecorder fallback:', err); }
+        }
         await this.exportWithMediaRecorder(this.webmMime, 'webm');
       } catch (err) {
         this.setState({ busy: false, status: 'WebM export failed. Try PNG frames.' });
