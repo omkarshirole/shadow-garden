@@ -18,7 +18,8 @@ git clone https://github.com/omkarshirole/shadow-garden.git
 | --- | --- |
 | Type | Letters appear and flowers grow from them |
 | Space | Cuts the stem of the letter before it |
-| Backspace | Withers the last letter |
+| Arrow keys, Home, End, or a click on the words | Moves the cursor, so you can edit anywhere |
+| Backspace or Delete | Withers the letter before or after the cursor |
 | Enter or Clear | Clears the garden. Undo stays available for 8 seconds |
 | Drag the size slider up or down | Makes the words bigger or smaller. Double-click it to reset |
 | Pick a swatch | Changes the palette, and every button recolors to stay readable |

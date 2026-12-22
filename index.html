@@ -721,7 +721,7 @@
   </svg>
   <canvas data-tg="canvas"></canvas>
   <div data-tg="peers" aria-hidden="true"></div>
-  <input data-tg="input" aria-label="Type to grow a garden" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+  <input data-tg="input" aria-label="Type to grow a garden" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false">
 
   <a data-tg="credit" class="tg-btn tg-glass tg-float" href="https://github.com/omkarshirole" target="_blank" rel="noopener" aria-label="omkarshirole on GitHub"><svg class="i-github" aria-hidden="true"><use href="#i-github"/></svg><span>omkarshirole</span></a>
 
@@ -761,7 +761,7 @@
 
       <div class="tg-sec">
         <h2 class="tg-sec-title">Words</h2>
-        <input data-tg="ptext" type="text" aria-label="Words" spellcheck="false" value="in bloom">
+        <input data-tg="ptext" type="text" aria-label="Words" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" value="in bloom">
         <button type="button" class="tg-btn secondary" data-act="reshuffle"><svg class="i-refresh" aria-hidden="true"><use href="#i-refresh"/></svg><span>Regrow garden</span></button>
       </div>
 
@@ -1216,6 +1216,10 @@
         if (this.state.mode === 'type' && this.el.inp && this.ptype !== 'mouse' && ev.target === this.el.cv) {
           this.el.inp.focus({ preventScroll: true });
         }
+        if (this.state.mode === 'type' && ev.target === this.el.cv) {
+          const i = this.caretAt(ev.clientX, ev.clientY);
+          if (i != null) this.setCaret(i);
+        }
       });
 
       const fld = this.el.inp;
@@ -1375,11 +1379,11 @@
     }
     clearAll() {
       const live = this.letters.filter(l => !l.dead);
-      this.letters = []; this.layout();
+      this.letters = []; this.after = 0; this.layout();
       if (live.length) this.setUndo(live);
     }
     undoClear() {
-      this.letters = this.undo; this.layout(true);
+      this.letters = this.undo; this.after = 0; this.layout(true);
       this.setUndo(null);
     }
     setUndo(letters) {
@@ -1751,10 +1755,12 @@
       const res = this.layoutCore(A, this.W, this.H, this.wrapped, (this.state.size - 50) / 50);
       this.wrapped = res.wrapped;
       A.forEach(l => { if (l.x == null) { l.x = l.tx; l.y = l.ty; } });
-      const S = res.S, last = A[A.length - 1];
+      const S = res.S, i = this.caretIndex(A), nx = A[i];
+      // at a line break the cursor belongs to the start of the next line
+      const pv = A[i - 1] && !(nx && nx.line !== A[i - 1].line) ? A[i - 1] : null, by = pv || nx;
       this.St = S;
-      this.ctx_ = last ? last.tx + last.tw / 2 + 0.07 * S : this.W / 2;
-      this.cty = last ? last.ty - 0.33 * S : this.H / 2;
+      this.ctx_ = pv ? pv.tx + pv.tw / 2 + (nx ? 0 : 0.07 * S) : nx ? nx.tx - nx.tw / 2 - 0.03 * S : this.W / 2;
+      this.cty = by ? by.ty - 0.33 * S : this.H / 2;
       if (snap || !this.Sd) {
         this.Sd = S; this.cx = this.ctx_; this.cy = this.cty;
         A.forEach(l => { l.x = l.tx; l.y = l.ty; });
@@ -1907,12 +1913,37 @@
     }
     refocus() { if (this.ptype === 'mouse' && this.state.mode === 'type' && this.el.inp) this.el.inp.focus({ preventScroll: true }); }
     liveText() { return (this.letters || []).filter(l => !l.dead).map(l => l.ch).join('').trim(); }
-    wither(now) {
-      const A = this.letters.filter(l => !l.dead), last = A[A.length - 1];
-      if (!last) return;
-      last.dead = now;
-      const pv = A[A.length - 2];
-      if (pv && pv.ch !== ' ') { pv.cut = null; pv.endEls = null; pv.tb = now; }
+    // The cursor is stored as the number of letters after it, so typing and deleting never have to move it.
+    live() { return this.letters.filter(l => !l.dead); }
+    caretIndex(A) { return Math.max(0, A.length - (this.after || 0)); }
+    setCaret(i) {
+      const n = this.live().length;
+      this.after = n - Math.max(0, Math.min(n, i));
+      this.lastKey = performance.now(); this.layout();
+    }
+    // nearest gap between letters, or null when the point is not on the words
+    caretAt(x, y, anywhere) {
+      const A = this.live(), S = this.St; if (!A.length) return null;
+      const dy = l => Math.abs(l.ty - 0.33 * S - y), near = Math.min(...A.map(dy));
+      const row = A.filter(l => dy(l) < near + 1), a = row[0], z = row[row.length - 1];
+      if (!anywhere && (near > 0.6 * S || x < a.tx - a.tw / 2 - 0.6 * S || x > z.tx + z.tw / 2 + 0.6 * S)) return null;
+      const hit = row.find(l => x < l.tx);
+      if (hit) return A.indexOf(hit);
+      return A.indexOf(z) + (z.ch === ' ' && z !== A[A.length - 1] ? 0 : 1);
+    }
+    // grow or cut the end-of-word flowers after the letters around the cursor change
+    seam(l, nx, now) {
+      if (!l || l.ch === ' ') return;
+      const end = !!nx && nx.ch === ' ';
+      if (end === (l.cut != null)) return;
+      if (end) { l.cut = now; this.genEnd(l, now - l.birth); } else { l.cut = null; l.endEls = null; l.tb = now; }
+    }
+    wither(now, ahead) {
+      const A = this.live(), i = this.caretIndex(A) - (ahead ? 0 : 1), l = A[i];
+      if (!l) return;
+      l.dead = now;
+      if (ahead) this.after--;
+      this.seam(A[i - 1], A[i + 1], now);
       this.layout();
     }
     inputDiff(el) {
@@ -1921,7 +1952,7 @@
       const old = this.iv == null ? S : this.iv, cur = el.value;
       let p = 0; while (p < old.length && p < cur.length && old[p] === cur[p]) p++;
       let dels = old.length - p;
-      if (p === 0 && old[0] === S && old.length > 1) dels -= 1;
+      if (p === 0 && old[0] === S && (old.length > 1 || cur.includes(S))) dels -= 1; // the keyboard typed in front of the marker
       const now = performance.now(); this.lastKey = now;
       for (let i = 0; i < dels; i++) this.wither(now);
       for (const ch of cur.slice(p)) {
@@ -1938,15 +1969,17 @@
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); e.shiftKey ? this.saveSVG() : this.savePNG(); }
         return;
       }
+      if (e.target && e.target.type === 'range') return;
       if (e.target && /^(BUTTON|A)$/.test(e.target.tagName) && (e.key === 'Enter' || e.key === ' ')) return;
       const now = performance.now();
-      const A = this.letters.filter(l => !l.dead), last = A[A.length - 1];
-      if (e.key === 'Backspace') {
-        e.preventDefault(); this.mark(); if (!last) return;
-        last.dead = now;
-        const pv = A[A.length - 2];
-        if (pv && pv.ch !== ' ') { pv.cut = null; pv.endEls = null; pv.tb = now; }
-        this.layout(); return;
+      if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); this.mark(); this.wither(now, e.key === 'Delete'); return; }
+      if (/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) {
+        e.preventDefault();
+        const A = this.live(), i = this.caretIndex(A), dy = 2.1 * this.St;
+        const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: A.length }[e.key];
+        const at = to != null ? to : this.caretAt(this.ctx_, this.cty + (e.key === 'ArrowUp' ? -dy : dy), true);
+        if (at != null) this.setCaret(at);
+        return;
       }
       if (e.key === 'Enter') { e.preventDefault(); this.mark(); this.clearAll(); return; }
       if (e.key.length !== 1) return;
@@ -1956,17 +1989,17 @@
     mark() { this.lastKey = performance.now(); this._kd = true; setTimeout(() => { this._kd = false; }, 0); }
     add(ch, now) {
       if (this.undo) this.setUndo(null);
-      const A = this.letters.filter(l => !l.dead), last = A[A.length - 1];
-      if (ch === ' ') {
-        if (last && last.ch !== ' ') { last.cut = now; this.genEnd(last, now - last.birth); }
-        this.letters.push({ ch: ' ', id: this.uid++, birth: now, els: [] });
-        this.layout(); return;
-      }
+      const A = this.live(), i = this.caretIndex(A), last = A[i - 1], nx = A[i];
+      const put = l => {
+        this.letters.splice(nx ? this.letters.indexOf(nx) : this.letters.length, 0, l);
+        this.seam(last, l, now); this.seam(l, nx, now);
+        this.layout();
+      };
+      if (ch === ' ') { put({ ch: ' ', id: this.uid++, birth: now, els: [] }); return; }
       const same = last && last.ch !== ' ';
       const l = { ch, id: this.uid++, birth: now, tb: now, ws: same ? last.ws : Math.floor(this.rand() * 1e9), wi: same ? last.wi + 1 : 0, prev: same ? last : null };
       this.gen(l);
-      this.letters.push(l);
-      this.layout();
+      put(l);
     }
 
     // ---------- growth ----------
